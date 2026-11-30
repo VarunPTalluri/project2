@@ -691,7 +691,80 @@ cat("\nANN architecture search completed successfully.\n")
 
 ## **6.3 Final Model**
 
+```{r}
 
+# Load the scaled predictors and training outcomes from data preparation.
+train_x_scaled <- readRDS("objects/train_x_scaled.rds")
+test_x_scaled <- readRDS("objects/test_x_scaled.rds")
+train_y <- readRDS("objects/train_y.rds")
+test_y <- readRDS("objects/test_y.rds")
+
+
+# Select up to 2,500 historical players while preserving class proportions.
+set.seed(12345)
+ann_n <- min(2500, length(train_y))
+
+ann_rows <- as.vector(
+  createDataPartition(
+    train_y,
+    p = ann_n / length(train_y),
+    list = FALSE
+  )
+)
+
+ann_data <- data.frame(
+  y = as.integer(train_y[ann_rows] == "Drafted"),
+  train_x_scaled[ann_rows, , drop = FALSE]
+)
+```
+
+
+
+```{r}
+improved_model <- neuralnet(
+  y ~ .,
+  data = ann_data[fit_rows, , drop = FALSE],
+  hidden = c(4,4),
+  linear.output = FALSE,
+  stepmax = 1e8,
+  lifesign = "full"
+)
+
+plot(improved_model, rep = 1)
+```
+
+
+```{r}
+# Generate predictions for every player in the future-year test set.
+ann_prob <- as.numeric(predict(improved_model, test_x_scaled))
+
+ann_pred <- factor(
+  ifelse(ann_prob >= 0.5, "Drafted", "Undrafted"),
+  levels = c("Undrafted", "Drafted")
+)
+
+
+# Actual outcomes
+ann_actual <- factor(
+  test_y,
+  levels = c("Undrafted", "Drafted")
+)
+
+# Predicted outcomes
+ann_pred <- factor(
+  ann_pred,
+  levels = c("Undrafted", "Drafted")
+)
+
+# Confusion matrix
+ann_cm <- confusionMatrix(
+  data = ann_pred,
+  reference = ann_actual,
+  positive = "Drafted"
+)
+
+ann_cm
+```
 
 
 
